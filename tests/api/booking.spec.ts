@@ -1,29 +1,55 @@
-import { test, expect } from '@playwright/test';
+// tests/api/booking.spec.ts
+import { test, expect } from "@playwright/test";
 
-const API = 'https://restful-booker.herokuapp.com';
+const BASE = "https://restful-booker.herokuapp.com";
+const headers = { Accept: "application/json" };
 
-// API integration test: no browser UI, just HTTP requests.
-test('create a booking, then read it back', async ({ request }) => {
-  const booking = {
-    firstname: 'Test',
-    lastname: `Student-${Date.now()}`,
-    totalprice: 150,
-    depositpaid: true,
-    bookingdates: { checkin: '2030-01-10', checkout: '2030-01-15' },
-    additionalneeds: 'Breakfast',
-  };
-
-  const created = await request.post(`${API}/booking`, {
-    headers: { Accept: 'application/json' },
-    data: booking,
+test("booking lifecycle: auth, create, read, update, delete", async ({
+  request,
+}) => {
+  const auth = await request.post(`${BASE}/auth`, {
+    headers,
+    data: { username: "admin", password: "password123" },
   });
-  expect(created.status()).toBe(200);
-  const { bookingid } = await created.json();
-  expect(bookingid).toEqual(expect.any(Number));
+  const { token } = await auth.json();
 
-  const fetched = await request.get(`${API}/booking/${bookingid}`, {
-    headers: { Accept: 'application/json' },
+  const create = await request.post(`${BASE}/booking`, {
+    headers,
+    data: {
+      firstname: "Nimal",
+      lastname: "Perera",
+      totalprice: 150,
+      depositpaid: true,
+      bookingdates: { checkin: "2026-12-20", checkout: "2026-12-22" },
+      additionalneeds: "Breakfast",
+    },
   });
-  expect(fetched.status()).toBe(200);
-  expect(await fetched.json()).toEqual(booking);
+  expect(create.ok()).toBeTruthy();
+  const { bookingid } = await create.json();
+
+  const read = await request.get(`${BASE}/booking/${bookingid}`, { headers });
+  expect((await read.json()).firstname).toBe("Nimal");
+
+  const update = await request.patch(`${BASE}/booking/${bookingid}`, {
+    headers: { ...headers, Cookie: `token=${token}` },
+    data: { totalprice: 200 },
+  });
+  expect((await update.json()).totalprice).toBe(200);
+
+  const del = await request.delete(`${BASE}/booking/${bookingid}`, {
+    headers: { Cookie: `token=${token}` },
+  });
+  expect(del.status()).toBe(201); // Restful-Booker returns 201 on delete: a good discussion point
+  const afterDelete = await request.get(`${BASE}/booking/${bookingid}`, {
+    headers,
+  });
+  expect(afterDelete.status()).toBe(404);
+});
+test("inventory page still loads when images fail", async ({ page }) => {
+  await page.route("**/*.jpg", (route) => route.abort());
+  await page.goto("https://www.saucedemo.com/");
+  await page.getByPlaceholder("Username").fill("standard_user");
+  await page.getByPlaceholder("Password").fill("secret_sauce");
+  await page.getByRole("button", { name: "Login" }).click();
+  await expect(page.getByText("Products")).toBeVisible();
 });
