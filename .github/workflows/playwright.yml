@@ -15,7 +15,7 @@ jobs:
       - name: Install dependencies
         run: npm ci
       - name: Install Playwright browsers
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install --with-deps chromium firefox
       - name: Run Playwright tests
         run: npx playwright test --grep-invert @exercise
       - uses: actions/upload-artifact@v5
